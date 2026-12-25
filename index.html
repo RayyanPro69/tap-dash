@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Tap Dash: Overdrive — UE5 PBR Edition (56 Obstacles)</title>
+  <style>
+    :root {
+      --bg: #03060c;
+      --panel: rgba(8, 15, 29, 0.84);
+      --panel-solid: #0a1426;
+      --line: rgba(125, 211, 252, 0.28);
+      --line-bright: rgba(56, 189, 248, 0.65);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --danger: #fb7185;
+      --gold: #fbbf24;
+      --emerald: #34d399;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background:
+        radial-gradient(circle at 78% 14%, rgba(14, 116, 144, 0.28) 0%, transparent 45%),
+        radial-gradient(circle at 18% 88%, rgba(79, 70, 229, 0.16) 0%, transparent 48%),
+        var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      overflow: hidden;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .shell {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      gap: 8px;
+    }
+
+    .hud-bar {
+      width: min(97vw, 1200px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 6;
+    }
+
+    .pill-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: clamp(10px, 1.9vw, 13px);
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255,255,255,0.03) inset;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pill.accent {
+      border-color: var(--line-bright);
+      color: #bae6fd;
+    }
+
+    .pill.gold {
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+    }
+
+    .stage-frame {
+      position: relative;
+      width: min(97vw, 1200px);
+      aspect-ratio: 16 / 7.2;
+      max-height: 76dvh;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1.5px solid rgba(125, 211, 252, 0.36);
+      background: #040812;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+        0 28px 80px rgba(0, 0, 0, 0.85),
+        0 0 60px rgba(56, 189, 248, 0.14);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 20px;
+      background: linear-gradient(180deg, rgba(3, 7, 16, 0.66), rgba(3, 7, 16, 0.84));
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+      text-align: center;
+      z-index: 10;
+    }
+
+    .overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .overlay h1 {
+      font-size: clamp(24px, 4.8vw, 48px);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: linear-gradient(180deg, #ffffff 0%, #7dd3fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 36px rgba(56, 189, 248, 0.3);
+    }
+
+    .overlay p {
+      color: var(--muted);
+      max-width: 620px;
+      font-size: clamp(12px, 1.8vw, 14px);
+      line-height: 1.5;
+    }
+
+    .controls-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      max-width: 740px;
+    }
+
+    .seg-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      background: rgba(6, 12, 24, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      padding: 5px;
+      border-radius: 14px;
+    }
+
+    button {
+      appearance: none;
+      border: none;
+      border-radius: 11px;
+      padding: 10px 18px;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease, background 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #03101e;
+      box-shadow: 0 10px 26px rgba(2, 132, 199, 0.45);
+      padding: 12px 26px;
+      font-size: 13px;
+    }
+
+    .btn-ghost {
+      background: rgba(15, 23, 42, 0.88);
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+
+    .btn-chip {
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 12px;
+      font-size: 11px;
+      border-radius: 9px;
+    }
+
+    .btn-chip.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: #e0f2fe;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
+    .stat-strip {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    .stat-box {
+      background: rgba(9, 17, 34, 0.8);
+      border: 1px solid rgba(125, 211, 252, 0.2);
+      border-radius: 12px;
+      padding: 7px 14px;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .stat-box strong {
+      color: var(--text);
+      font-size: 13px;
+      margin-left: 4px;
+    }
+
+    .footer {
+      width: min(97vw, 1200px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: clamp(9px, 1.5vw, 12px);
+      letter-spacing: 0.13em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .touch-btns {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      padding: 5px 10px;
+      font-size: 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    @media (max-width: 640px) {
+      .footer {
+        flex-direction: column;
+        text-align: center;
+      }
+      .hide-sm {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="hud-bar">
+      <div class="pill-group">
+        <div class="pill accent" id="hudScore">SCORE: 0 | BEST: 0</div>
+        <div class="pill gold hide-sm" id="hudCombo">ORBS: 0 · 1X</div>
+      </div>
+      <div class="pill-group">
+        <div class="pill" id="hudInfo">1.0X · 56 OBSTACLES</div>
+      </div>
+    </div>
+
+    <div class="stage-frame" id="stage">
+      <canvas id="game" width="1280" height="576"></canvas>
+
+      <div class="overlay show" id="overlay">
+        <div class="badge" id="ovBadge">UE5 PBR 2D Engine · 56 Archetypes</div>
+        <h1 id="ovTitle">Tap Dash: Overdrive</h1>
+        <p id="ovSub">Procedural PBR-style textures, ground reflections, volumetric moon, weather biomes, Web Audio synthwave, and 56 unique obstacle archetypes.</p>
+
+        <div class="controls-grid">
+          <div class="seg-row" id="modeSelect">
+            <button class="btn-chip active" data-mode="endless">Endless</button>
+            <button class="btn-chip" data-mode="speedrun">Speedrun 50</button>
+            <button class="btn-chip" data-mode="practice">Practice</button>
+          </div>
+          <div class="seg-row" id="biomeSelect">
+            <button class="btn-chip active" data-biome="0">Midnight Rain</button>
+            <button class="btn-chip" data-biome="1">Crimson Storm</button>
+            <button class="btn-chip" data-biome="2">Cyber Dusk</button>
+            <button class="btn-chip" data-biome="3">Arctic Fog</button>
+          </div>
+          <div class="seg-row" id="skinSelect">
+            <button class="btn-chip active" data-skin="0">Cyan Core</button>
+            <button class="btn-chip" data-skin="1">Gold Apex</button>
+            <button class="btn-chip" data-skin="2">Crimson X</button>
+            <button class="btn-chip" data-skin="3">Phantom</button>
+          </div>
+        </div>
+
+        <div class="controls-grid">
+          <button class="btn-primary" id="btnPlay">Launch Run</button>
+          <button class="btn-ghost" id="btnAudio">Audio: ON</button>
+          <button class="btn-ghost" id="btnMusic">Synth: ON</button>
+          <button class="btn-ghost" id="btnCatalog">Inspect Next (#01)</button>
+        </div>
+
+        <div class="stat-strip" id="statStrip">
+          <div class="stat-box">Best <strong id="statBest">0</strong></div>
+          <div class="stat-box">Orbs <strong id="statOrbs">0</strong></div>
+          <div class="stat-box">Obstacles Seen <strong id="statSeen">0/56</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span id="hint">TAP / SPACE = JUMP · DOUBLE-TAP = DOUBLE JUMP · SWIPE DOWN = FAST-FALL · P = PAUSE</span>
+      <div class="touch-btns">
+        <button class="mini-btn" id="btnPause">Pause</button>
+        <button class="mini-btn" id="btnBiomeCycle">Biome</button>
+        <button class="mini-btn" id="btnResetStats">Menu</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ===========================================================================
+  // 01. CORE CONSTANTS & DOM REFERENCES
+  // ===========================================================================
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const W = canvas.width;
+  const H = canvas.height;
+  const GROUND_Y = H - 118;
+
+  const hudScore = document.getElementById("hudScore");
+  const hudCombo = document.getElementById("hudCombo");
+  const hudInfo = document.getElementById("hudInfo");
+  const overlay = document.getElementById("overlay");
+  const ovBadge = document.getElementById("ovBadge");
+  const ovTitle = document.getElementById("ovTitle");
+  const ovSub = document.getElementById("ovSub");
+  const btnPlay = document.getElementById("btnPlay");
+  const btnAudio = document.getElementById("btnAudio");
+  const btnMusic = document.getElementById("btnMusic");
+  const btnCatalog = document.getElementById("btnCatalog");
+  const btnPause = document.getElementById("btnPause");
+  const btnBiomeCycle = document.getElementById("btnBiomeCycle");
+  const btnResetStats = document.getElementById("btnResetStats");
+  const statBest = document.getElementById("statBest");
+  const statOrbs = document.getElementById("statOrbs");
+  const statSeen = document.getElementById("statSeen");
+
+  const STORAGE_KEY = "tap_dash_overdrive_ue5_save_v3";
+  const save = loadSave();
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          best: Number(parsed.best || 0),
+          orbs: Number(parsed.orbs || 0),
+          seen: Array.isArray(parsed.seen) ? parsed.seen : []
+        };
+      }
+    } catch (_) {}
+    return { best: 0, orbs: 0, seen: [] };
+  }
+
+  function persistSave() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+    } catch (_) {}
+    statBest.textContent = String(save.best);
+    statOrbs.textContent = String(save.orbs);
+    statSeen.textContent = `${save.seen.length}/56`;
+  }
+  persistSave();
+
+  // ===========================================================================
+  // 02. BIOMES & PLAYER SKINS
+  // ===========================================================================
+  const BIOMES = [
+    { name: "Midnight Rain", skyTop: "#030813", skyMid: "#0a1930", skyLow: "#102847", moon: "rgba(224,242,254,0.96)", moonGlow: "rgba(56,189,248,0.34)", farCity: "#071222", nearCity: "#040b16", rim: "#38bdf8", horizon: "#7dd3fc", rainColor: "rgba(186,230,253,0.22)", fog: "rgba(14,116,144,0.13)" },
+    { name: "Crimson Storm", skyTop: "#12040a", skyMid: "#290915", skyLow: "#42111d", moon: "rgba(255,228,230,0.95)", moonGlow: "rgba(251,113,133,0.38)", farCity: "#19070e", nearCity: "#0f0408", rim: "#fb7185", horizon: "#fda4af", rainColor: "rgba(254,205,211,0.22)", fog: "rgba(190,18,60,0.13)" },
+    { name: "Cyber Dusk", skyTop: "#0a0418", skyMid: "#1e0d38", skyLow: "#34174c", moon: "rgba(250,232,255,0.96)", moonGlow: "rgba(192,132,252,0.38)", farCity: "#130824", nearCity: "#0b0416", rim: "#c084fc", horizon: "#e9d5ff", rainColor: "rgba(233,213,255,0.20)", fog: "rgba(147,51,234,0.13)" },
+    { name: "Arctic Fog", skyTop: "#051018", skyMid: "#0d2431", skyLow: "#163949", moon: "rgba(236,254,255,0.98)", moonGlow: "rgba(45,212,191,0.34)", farCity: "#081c26", nearCity: "#041118", rim: "#2dd4bf", horizon: "#99f6e4", rainColor: "rgba(204,251,241,0.22)", fog: "rgba(20,184,166,0.13)" }
+  ];
+
+  const SKINS = [
+    { name: "Cyan Core", body: "carbonWeave", edge: "#7dd3fc", glow: "#38bdf8", core: "#061326", coreEdge: "#38bdf8", trail: "#38bdf8" },
+    { name: "Gold Apex", body: "brushedTitanium", edge: "#fde68a", glow: "#fbbf24", core: "#1c1204", coreEdge: "#f59e0b", trail: "#fbbf24" },
+    { name: "Crimson X", body: "obsidianGlass", edge: "#fda4af", glow: "#f43f5e", core: "#1c060c", coreEdge: "#fb7185", trail: "#fb7185" },
+    { name: "Phantom", body: "circuitBoard", edge: "#a7f3d0", glow: "#34d399", core: "#041812", coreEdge: "#2dd4bf", trail: "#34d399" }
+  ];
+
+  // ===========================================================================
+  // 03. PROCEDURAL PBR-STYLE TEXTURE SYNTHESIS (8 Offscreen Materials)
+  // ===========================================================================
+  function hash2(x, y) {
+    const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+    return n - Math.floor(n);
+  }
+
+  function makeTexture(size, generator) {
+    const c = document.createElement("canvas");
+    c.width = size; c.height = size;
+    const g = c.getContext("2d");
+    const img = g.createImageData(size, size);
+    const data = img.data;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const idx = (y * size + x) * 4;
+        const rgba = generator(x, y, size);
+        data[idx] = Math.max(0, Math.min(255, rgba[0]));
+        data[idx + 1] = Math.max(0, Math.min(255, rgba[1]));
+        data[idx + 2] = Math.max(0, Math.min(255, rgba[2]));
+        data[idx + 3] = rgba[3] ?? 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return ctx.createPattern(c, "repeat");
+  }
+
+  const MAT = {
+    wetAsphalt: makeTexture(128, (x, y) => {
+      const n = (hash2(x, y) - 0.5) * 34;
+      const puddle = Math.sin(x * 0.05) * Math.cos(y * 0.07) > 0.42 ? 22 : 0;
+      const v = 24 + n + puddle;
+      return [v * 0.9, v * 1.05, v * 1.28, 255];
+    }),
+    frostedConcrete: makeTexture(128, (x, y) => {
+      const grain = (hash2(x, y) - 0.5) * 36;
+      const seam = (x % 64 === 0 || y % 64 === 0) ? -22 : 0;
+      const crack = Math.abs(Math.sin(x * 0.09 + Math.cos(y * 0.06) * 2.1)) < 0.025 ? -26 : 0;
+      const v = 78 + grain + seam + crack;
+      return [v * 0.92, v * 0.98, v * 1.1, 255];
+    }),
+    brushedTitanium: makeTexture(128, (x, y) => {
+      const streak = (hash2(0, y) - 0.5) * 46 + (hash2(x * 0.2, y) - 0.5) * 14;
+      const sheen = Math.sin(x * 0.05) * 16;
+      const v = 122 + streak + sheen;
+      return [v * 0.9, v * 0.98, v * 1.14, 255];
+    }),
+    carbonWeave: makeTexture(64, (x, y) => {
+      const cell = ((x >> 2) + (y >> 2)) & 1;
+      const border = (x % 4 === 0 || y % 4 === 0) ? -14 : (cell ? 20 : -8);
+      const v = 38 + border;
+      return [v * 0.92, v * 1.06, v * 1.26, 255];
+    }),
+    rustedIron: makeTexture(128, (x, y) => {
+      const patch = hash2(x * 0.35, y * 0.35);
+      const pit = hash2(x, y) > 0.94 ? -34 : 0;
+      return [118 + patch * 62 + pit, 56 + patch * 28 + pit * 0.5, 30 + patch * 16, 255];
+    }),
+    hazardChevron: makeTexture(64, (x, y) => {
+      const stripe = ((x + y) % 32) < 16;
+      const grit = (hash2(x, y) - 0.5) * 20;
+      if (stripe) return [236 + grit * 0.4, 180 + grit * 0.4, 12, 255];
+      return [20 + grit, 24 + grit, 32 + grit, 255];
+    }),
+    obsidianGlass: makeTexture(128, (x, y) => {
+      const facet = Math.abs(Math.sin(x * 0.14 - y * 0.18) * Math.cos(x * 0.07 + y * 0.11));
+      const v = 22 + facet * 60;
+      return [v * 0.85, v * 0.72, v * 1.32, 255];
+    }),
+    circuitBoard: makeTexture(64, (x, y) => {
+      const trace = ((x % 16 === 0 && y % 4 !== 0) || (y % 16 === 0 && x % 4 !== 0));
+      const node = (x % 16 === 0 && y % 16 === 0);
+      if (node) return [52, 211, 153, 255];
+      if (trace) return [16, 120, 92, 255];
+      return [9, 26, 24, 255];
+    })
+  };
+
+  // ===========================================================================
+  // 04. WEB AUDIO ENGINE (SFX + PROCEDURAL SYNTHWAVE BEAT)
+  // ===========================================================================
+  let audioEnabled = true, musicEnabled = true, audioCtx = null, beatTimer = 0, beatStep = 0;
+  const BASS_NOTES = [55, 55, 65.41, 55, 73.42, 73.42, 65.41, 49];
+
+  function ensureAudio() {
+    if (!audioEnabled && !musicEnabled) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function playTone(freq, endFreq, dur, type = "triangle", vol = 0.09) {
+    if (!audioEnabled) return;
+    const ac = ensureAudio();
+    if (!ac) return;
+    const t = ac.currentTime;
+    const osc = ac.createOscillator(), gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(32, endFreq), t + dur);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain).connect(ac.destination);
+    osc.start(t); osc.stop(t + dur);
+  }
+
+  function tickSynth(dt) {
+    if (!musicEnabled || state !== "playing") return;
+    const ac = ensureAudio();
+    if (!ac) return;
+    beatTimer -= dt;
+    const stepLen = Math.max(0.11, 0.22 / (0.85 + speedMult * 0.22));
+    if (beatTimer <= 0) {
+      beatTimer = stepLen;
+      const t = ac.currentTime;
+      if (beatStep % 2 === 0) {
+        const ko = ac.createOscillator(), kg = ac.createGain();
+        ko.type = "sine";
+        ko.frequency.setValueAtTime(125, t);
+        ko.frequency.exponentialRampToValueAtTime(34, t + 0.09);
+        kg.gain.setValueAtTime(0.075, t);
+        kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+        ko.connect(kg).connect(ac.destination); ko.start(t); ko.stop(t + 0.11);
+      }
+      const bo = ac.createOscillator(), bg = ac.createGain();
+      bo.type = "sawtooth";
+      bo.frequency.setValueAtTime(BASS_NOTES[beatStep % BASS_NOTES.length], t);
+      bg.gain.setValueAtTime(0.024, t);
+      bg.gain.exponentialRampToValueAtTime(0.0001, t + stepLen * 0.88);
+      bo.connect(bg).connect(ac.destination); bo.start(t); bo.stop(t + stepLen * 0.9);
+      beatStep++;
+    }
+  }
+
+  // ===========================================================================
+  // 05. 56 DISTINCT OBSTACLE ARCHETYPES (8 Families x 7 Variants)
+  // ===========================================================================
+  const OBSTACLES = [
+    { name: "TALL MONOLITH", family: "monolith", w: 46, h: 122, yOff: 0, mat: "frostedConcrete", accent: "#38bdf8" },
+    { name: "BUNKER SLAB", family: "monolith", w: 88, h: 68, yOff: 0, mat: "frostedConcrete", accent: "#94a3b8" },
+    { name: "TITAN PILLAR", family: "monolith", w: 38, h: 162, yOff: 0, mat: "brushedTitanium", accent: "#7dd3fc" },
+    { name: "RUSTED COLOSSUS", family: "monolith", w: 68, h: 108, yOff: 0, mat: "rustedIron", accent: "#fb923c" },
+    { name: "CARBON CUBE", family: "monolith", w: 74, h: 74, yOff: 0, mat: "carbonWeave", accent: "#22d3ee" },
+    { name: "OBSIDIAN TOTEM", family: "monolith", w: 48, h: 146, yOff: 0, mat: "obsidianGlass", accent: "#c084fc" },
+    { name: "STEPPED CITADEL", family: "monolith", w: 112, h: 82, yOff: 0, mat: "frostedConcrete", accent: "#38bdf8" },
+
+    { name: "TITAN SPIKE", family: "spike", w: 54, h: 76, yOff: 0, mat: "brushedTitanium", accent: "#f43f5e", count: 1 },
+    { name: "TRIPLE FANGS", family: "spike", w: 110, h: 58, yOff: 0, mat: "brushedTitanium", accent: "#fb7185", count: 3 },
+    { name: "OBSIDIAN NEEDLE", family: "spike", w: 36, h: 118, yOff: 0, mat: "obsidianGlass", accent: "#e879f9", count: 1 },
+    { name: "CRYO ICICLE", family: "spike", w: 48, h: 96, yOff: -GROUND_Y + 96, mat: "brushedTitanium", accent: "#67e8f9", inverted: true, count: 1 },
+    { name: "MAGMA STALAGMITE", family: "spike", w: 64, h: 84, yOff: 0, mat: "rustedIron", accent: "#fb923c", count: 1 },
+    { name: "WIDE CALTROP", family: "spike", w: 132, h: 42, yOff: 0, mat: "hazardChevron", accent: "#facc15", count: 4 },
+    { name: "DOUBLE CHEVRON", family: "spike", w: 92, h: 88, yOff: 0, mat: "carbonWeave", accent: "#ef4444", count: 2 },
+
+    { name: "BUZZSAW DRONE", family: "saw", w: 72, h: 72, yOff: -12, mat: "brushedTitanium", accent: "#fb7185", spin: 5.4 },
+    { name: "LOW GRINDER", family: "saw", w: 84, h: 56, yOff: 0, mat: "rustedIron", accent: "#f97316", spin: 7.4 },
+    { name: "HIGH GYRO", family: "saw", w: 70, h: 70, yOff: -136, mat: "carbonWeave", accent: "#38bdf8", spin: -6.4 },
+    { name: "TWIN ROTOR", family: "saw", w: 120, h: 64, yOff: -6, mat: "brushedTitanium", accent: "#f43f5e", spin: 8.6 },
+    { name: "PENDULUM BLADE", family: "saw", w: 60, h: 92, yOff: -94, mat: "brushedTitanium", accent: "#e2e8f0", spin: 4.5, bobAmp: 26, bobFreq: 4.2 },
+    { name: "CARBON DISC", family: "saw", w: 88, h: 88, yOff: -62, mat: "carbonWeave", accent: "#2dd4bf", spin: 6.2 },
+    { name: "SHRED WHEEL", family: "saw", w: 64, h: 64, yOff: -32, mat: "hazardChevron", accent: "#eab308", spin: -9.8 },
+
+    { name: "PULSE LASER", family: "laser", w: 24, h: 158, yOff: 0, mat: "carbonWeave", accent: "#fb7185", pulse: 5.2 },
+    { name: "SKY BEAM", family: "laser", w: 28, h: 210, yOff: -110, mat: "carbonWeave", accent: "#38bdf8", pulse: 4.1 },
+    { name: "HORIZONTAL RAIL", family: "laser", w: 150, h: 22, yOff: -98, mat: "carbonWeave", accent: "#f43f5e", pulse: 6.4 },
+    { name: "ION CURTAIN", family: "laser", w: 34, h: 175, yOff: 0, mat: "obsidianGlass", accent: "#818cf8", pulse: 7.2 },
+    { name: "THERMAL LANCE", family: "laser", w: 20, h: 142, yOff: -24, mat: "rustedIron", accent: "#fb923c", pulse: 8.4 },
+    { name: "PRISM BARRIER", family: "laser", w: 40, h: 132, yOff: -18, mat: "brushedTitanium", accent: "#34d399", pulse: 3.6 },
+    { name: "SOLAR CAUTERY", family: "laser", w: 26, h: 190, yOff: -40, mat: "hazardChevron", accent: "#fde047", pulse: 9.0 },
+
+    { name: "BLAST DOOR", family: "gate", w: 44, h: 168, yOff: 0, mat: "hazardChevron", accent: "#facc15", bobAmp: 28, bobFreq: 2.8 },
+    { name: "SLIDING SHUTTER", family: "gate", w: 54, h: 138, yOff: -72, mat: "brushedTitanium", accent: "#38bdf8", bobAmp: 24, bobFreq: 3.5 },
+    { name: "AIRLOCK JAW", family: "gate", w: 72, h: 84, yOff: -48, mat: "frostedConcrete", accent: "#fb7185", bobAmp: 18, bobFreq: 4.3 },
+    { name: "FORTRESS ARCH", family: "gate", w: 92, h: 148, yOff: 0, mat: "frostedConcrete", accent: "#94a3b8" },
+    { name: "AEGIS PYRAMID", family: "gate", w: 84, h: 92, yOff: 0, mat: "obsidianGlass", accent: "#a78bfa" },
+    { name: "VOID MONOLITH", family: "gate", w: 52, h: 186, yOff: 0, mat: "obsidianGlass", accent: "#f43f5e" },
+    { name: "CHEVRON WALL", family: "gate", w: 62, h: 126, yOff: 0, mat: "hazardChevron", accent: "#eab308" },
+
+    { name: "HYDRAULIC PRESS", family: "piston", w: 78, h: 112, yOff: -94, mat: "hazardChevron", accent: "#facc15", bobAmp: 46, bobFreq: 3.8 },
+    { name: "FLOOR RAM", family: "piston", w: 68, h: 88, yOff: 0, mat: "brushedTitanium", accent: "#fb7185", bobAmp: 34, bobFreq: 4.2 },
+    { name: "PNEUMATIC HAMMER", family: "piston", w: 86, h: 74, yOff: -120, mat: "rustedIron", accent: "#fb923c", bobAmp: 38, bobFreq: 5.0 },
+    { name: "MAG-CRUSHER", family: "piston", w: 94, h: 94, yOff: -60, mat: "carbonWeave", accent: "#38bdf8", bobAmp: 22, bobFreq: 3.2 },
+    { name: "STRUT VISE", family: "piston", w: 52, h: 132, yOff: -14, mat: "brushedTitanium", accent: "#e2e8f0", bobAmp: 18, bobFreq: 4.8 },
+    { name: "TURBINE ANVIL", family: "piston", w: 104, h: 66, yOff: -135, mat: "frostedConcrete", accent: "#38bdf8", bobAmp: 26, bobFreq: 2.9 },
+    { name: "SEISMIC JACK", family: "piston", w: 58, h: 104, yOff: 0, mat: "hazardChevron", accent: "#f59e0b", bobAmp: 32, bobFreq: 5.3 },
+
+    { name: "TESLA PYLON", family: "tesla", w: 46, h: 146, yOff: 0, mat: "circuitBoard", accent: "#38bdf8", pulse: 7.5 },
+    { name: "ARC CAPACITOR", family: "tesla", w: 68, h: 96, yOff: -42, mat: "obsidianGlass", accent: "#60a5fa", pulse: 8.5 },
+    { name: "VOLT SPHERE", family: "tesla", w: 66, h: 66, yOff: -86, mat: "brushedTitanium", accent: "#22d3ee", spin: 4.8 },
+    { name: "CONDUIT CAGE", family: "tesla", w: 98, h: 82, yOff: -24, mat: "circuitBoard", accent: "#34d399", pulse: 6.2 },
+    { name: "NEURAL SPIRE", family: "tesla", w: 42, h: 164, yOff: 0, mat: "circuitBoard", accent: "#2dd4bf", pulse: 7.0 },
+    { name: "STATIC NODE", family: "tesla", w: 72, h: 72, yOff: -112, mat: "carbonWeave", accent: "#818cf8", pulse: 9.2 },
+    { name: "PLASMA COIL", family: "tesla", w: 56, h: 128, yOff: 0, mat: "obsidianGlass", accent: "#c084fc", pulse: 6.8 },
+
+    { name: "MINE CLUSTER", family: "hazard", w: 116, h: 52, yOff: 0, mat: "rustedIron", accent: "#f43f5e" },
+    { name: "REACTOR BARREL", family: "hazard", w: 56, h: 86, yOff: 0, mat: "hazardChevron", accent: "#4ade80" },
+    { name: "OVERDRIVE MONOLITH", family: "hazard", w: 76, h: 156, yOff: 0, mat: "obsidianGlass", accent: "#fb7185", pulse: 6.8 },
+    { name: "APEX SPIRE", family: "hazard", w: 60, h: 178, yOff: 0, mat: "brushedTitanium", accent: "#facc15", pulse: 5.2 },
+    { name: "ECLIPSE CORE", family: "hazard", w: 86, h: 86, yOff: -78, mat: "obsidianGlass", accent: "#a855f7", spin: 5.5 },
+    { name: "TITAN LINTEL", family: "hazard", w: 138, h: 46, yOff: -122, mat: "brushedTitanium", accent: "#fbbf24" },
+    { name: "OMEGA BARRICADE", family: "hazard", w: 108, h: 124, yOff: 0, mat: "hazardChevron", accent: "#f43f5e", pulse: 7.8 }
+  ];
+
+  // ===========================================================================
+  // 06. RUNTIME STATE
+  // ===========================================================================
+  let mode = "endless", biomeIdx = 0, skinIdx = 0, state = "menu";
+  let score = 0, runOrbs = 0, combo = 1, comboTimer = 0, speedMult = 1.0, worldTime = 0;
+  let spawnTimer = 0.6, orbTimer = 1.2, shake = 0, hitstop = 0, flashAlpha = 0, previewCursor = 0;
+  let labelText = OBSTACLES[0].name;
+
+  const player = { x: 205, y: GROUND_Y - 46, w: 52, h: 46, vy: 0, jumpsLeft: 2, rot: 0, invuln: 0, trail: [] };
+  let activeObstacles = [], activeOrbs = [], particles = [];
+
+  const farBuildings = Array.from({ length: 24 }, (_, i) => ({ x: i * 95, w: 58 + ((i * 29) % 64), h: 115 + ((i * 53) % 190) }));
+  const nearBuildings = Array.from({ length: 18 }, (_, i) => ({ x: i * 120, w: 76 + ((i * 37) % 70), h: 72 + ((i * 47) % 130) }));
+  const rainDrops = Array.from({ length: 85 }, () => ({ x: Math.random() * W, y: Math.random() * H, len: 10 + Math.random() * 15, spd: 420 + Math.random() * 240 }));
+
+  function resetRun() {
+    activeObstacles = []; activeOrbs = []; particles = [];
+    player.y = GROUND_Y - player.h; player.vy = 0; player.jumpsLeft = 2; player.rot = 0; player.invuln = 0; player.trail = [];
+    score = 0; runOrbs = 0; combo = 1; comboTimer = 0; speedMult = 1.0;
+    spawnTimer = 0.55; orbTimer = 1.1; shake = 0; hitstop = 0; flashAlpha = 0;
+    state = "playing"; overlay.classList.remove("show");
+  }
+
+  function spawnParticles(x, y, color, count = 16, spdMax = 280) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, spd = 60 + Math.random() * spdMax;
+      particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 65, life: 0.35 + Math.random() * 0.45, maxLife: 0.8, size: 2 + Math.random() * 5, color });
+    }
+  }
+
+  function spawnObstacle(forcedIdx = null) {
+    const idx = forcedIdx !== null ? forcedIdx % OBSTACLES.length : Math.floor(Math.random() * OBSTACLES.length);
+    const spec = OBSTACLES[idx];
+    const baseY = spec.yOff < 0 ? Math.max(40, GROUND_Y + spec.yOff - spec.h) : GROUND_Y - spec.h - spec.yOff;
+    activeObstacles.push({ ...spec, id: idx + 1, x: W + 90, y: baseY, baseY, phase: Math.random() * Math.PI * 2, angle: 0, passed: false });
+    labelText = `#${String(idx + 1).padStart(2, "0")} ${spec.name}`;
+    if (!save.seen.includes(idx + 1)) { save.seen.push(idx + 1); persistSave(); }
+  }
+
+  function spawnOrbCluster() {
+    const baseY = GROUND_Y - (95 + Math.random() * 115);
+    for (let i = 0; i < 3; i++) activeOrbs.push({ x: W + 60 + i * 44, y: baseY - Math.sin((i / 2) * Math.PI) * 32, r: 10, collected: false });
+  }
+
+  function triggerJump() {
+    if (state === "menu" || state === "dead" || state === "win") return resetRun();
+    if (state !== "playing") return;
+    if (player.jumpsLeft > 0) {
+      const isDouble = player.jumpsLeft === 1;
+      player.vy = isDouble ? -595 : -660;
+      player.jumpsLeft--;
+      playTone(isDouble ? 540 : 330, isDouble ? 980 : 620, 0.13, "triangle", 0.09);
+      spawnParticles(player.x + player.w * 0.4, player.y + player.h, isDouble ? "#fbbf24" : SKINS[skinIdx].glow, isDouble ? 14 : 9, 200);
+    }
+  }
+
+  function fastFall() {
+    if (state === "playing" && player.y < GROUND_Y - player.h) {
+      player.vy = Math.max(player.vy, 760);
+      playTone(260, 120, 0.08, "square", 0.05);
+    }
+  }
+
+  // ===========================================================================
+  // 07. RENDERING PIPELINE (WITH GROUND REFLECTIONS)
+  // ===========================================================================
+  function drawSkyAndCity(dt) {
+    const b = BIOMES[biomeIdx];
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    sky.addColorStop(0, b.skyTop); sky.addColorStop(0.55, b.skyMid); sky.addColorStop(1, b.skyLow);
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, GROUND_Y);
+
+    const mx = W * 0.79, my = 112;
+    const mg = ctx.createRadialGradient(mx, my, 14, mx, my, 175);
+    mg.addColorStop(0, b.moon); mg.addColorStop(0.24, b.moonGlow); mg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, 175, 0, Math.PI * 2); ctx.fill();
+
+    const farSpd = 58 * speedMult;
+    ctx.fillStyle = b.farCity;
+    for (const bd of farBuildings) {
+      if (state === "playing") bd.x -= farSpd * dt;
+      if (bd.x + bd.w < -40) bd.x += farBuildings.length * 95;
+      const by = GROUND_Y - bd.h;
+      ctx.fillRect(bd.x, by, bd.w, bd.h);
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      for (let wy = by + 12; wy < GROUND_Y - 14; wy += 18) for (let wx = bd.x + 10; wx < bd.x + bd.w - 10; wx += 14) ctx.fillRect(wx, wy, 4, 6);
+      ctx.fillStyle = b.farCity;
+    }
+
+    const nearSpd = 142 * speedMult;
+    for (const bd of nearBuildings) {
+      if (state === "playing") bd.x -= nearSpd * dt;
+      if (bd.x + bd.w < -60) bd.x += nearBuildings.length * 120;
+      const by = GROUND_Y - bd.h;
+      ctx.fillStyle = b.nearCity; ctx.fillRect(bd.x, by, bd.w, bd.h);
+      ctx.fillStyle = b.rim; ctx.globalAlpha = 0.28; ctx.fillRect(bd.x, by, bd.w, 2); ctx.globalAlpha = 1;
+    }
+
+    const fg = ctx.createLinearGradient(0, GROUND_Y - 120, 0, GROUND_Y);
+    fg.addColorStop(0, "rgba(0,0,0,0)"); fg.addColorStop(1, b.fog);
+    ctx.fillStyle = fg; ctx.fillRect(0, GROUND_Y - 120, W, 120);
+
+    ctx.strokeStyle = b.rainColor; ctx.lineWidth = 1.25; ctx.beginPath();
+    for (const r of rainDrops) {
+      if (state === "playing") { r.x -= (150 + 165 * speedMult) * dt; r.y += r.spd * dt; if (r.y > GROUND_Y) { r.y = -20; r.x = Math.random() * (W + 180); } }
+      ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - r.len * 0.26, r.y + r.len);
+    }
+    ctx.stroke();
+  }
+
+  function drawGround() {
+    const b = BIOMES[biomeIdx];
+    const g = ctx.createLinearGradient(0, GROUND_Y, 0, H);
+    g.addColorStop(0, "#0b1628"); g.addColorStop(0.28, "#050b14"); g.addColorStop(1, "#020408");
+    ctx.fillStyle = g; ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+    ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = MAT.wetAsphalt; ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y); ctx.restore();
+
+    const off = (worldTime * 435 * speedMult) % 72;
+    ctx.strokeStyle = b.rim; ctx.globalAlpha = 0.3; ctx.lineWidth = 2;
+    for (let x = -off; x < W + 90; x += 72) { ctx.beginPath(); ctx.moveTo(x, GROUND_Y); ctx.lineTo(x - 42, H); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+
+    ctx.save(); ctx.shadowColor = b.rim; ctx.shadowBlur = 20; ctx.fillStyle = b.horizon; ctx.fillRect(0, GROUND_Y - 2, W, 4); ctx.restore();
+  }
+
+  function drawObstacle(o, reflect = false) {
+    const pat = MAT[o.mat] || MAT.brushedTitanium;
+    const cx = o.x + o.w * 0.5, cy = o.y + o.h * 0.5;
+    ctx.save();
+    if (reflect) { ctx.translate(0, GROUND_Y * 2 + 6); ctx.scale(1, -1); ctx.globalAlpha = 0.16; }
+    if (!reflect) {
+      const sh = Math.max(0.24, 1 - Math.max(0, GROUND_Y - (o.y + o.h)) / 220);
+      ctx.fillStyle = `rgba(0,0,0,${0.48 * sh})`;
+      ctx.beginPath(); ctx.ellipse(cx, GROUND_Y + 3, o.w * 0.56 * sh, 7 * sh, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    if (o.family === "spike") {
+      const cnt = o.count || 1, step = o.w / cnt;
+      for (let i = 0; i < cnt; i++) {
+        const sx = o.x + i * step;
+        ctx.beginPath();
+        if (o.inverted) { ctx.moveTo(sx, o.y); ctx.lineTo(sx + step * 0.5, o.y + o.h); ctx.lineTo(sx + step, o.y); }
+        else { ctx.moveTo(sx, o.y + o.h); ctx.lineTo(sx + step * 0.5, o.y); ctx.lineTo(sx + step, o.y + o.h); }
+        ctx.closePath(); ctx.fillStyle = pat; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = o.accent; ctx.stroke();
+      }
+    } else if (o.family === "saw" || o.spin) {
+      ctx.translate(cx, cy); ctx.rotate(o.angle);
+      const r = Math.min(o.w, o.h) * 0.48;
+      ctx.beginPath();
+      for (let i = 0; i < 28; i++) { const rad = i % 2 === 0 ? r : r * 0.72, a = (i * Math.PI) / 14; i ? ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad) : ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad); }
+      ctx.closePath(); ctx.fillStyle = pat; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = o.accent; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2); ctx.fillStyle = "#09111f"; ctx.fill(); ctx.stroke();
+    } else if (o.family === "laser") {
+      const p = 0.62 + 0.38 * Math.sin(worldTime * (o.pulse || 5) + o.phase);
+      ctx.shadowColor = o.accent; ctx.shadowBlur = 26 * p; ctx.fillStyle = o.accent; ctx.globalAlpha = reflect ? 0.14 : (0.28 + 0.44 * p);
+      ctx.fillRect(o.x, o.y, o.w, o.h); ctx.globalAlpha = reflect ? 0.16 : 1; ctx.fillStyle = "#fff"; ctx.fillRect(o.x + o.w * 0.34, o.y, o.w * 0.32, o.h);
+    } else {
+      ctx.fillStyle = pat; ctx.fillRect(o.x, o.y, o.w, o.h);
+      const sheen = ctx.createLinearGradient(o.x, o.y, o.x + o.w, o.y + o.h);
+      sheen.addColorStop(0, "rgba(255,255,255,0.24)"); sheen.addColorStop(0.5, "rgba(255,255,255,0.03)"); sheen.addColorStop(1, "rgba(0,0,0,0.48)");
+      ctx.fillStyle = sheen; ctx.fillRect(o.x, o.y, o.w, o.h);
+      ctx.lineWidth = 2.3; ctx.strokeStyle = o.accent; ctx.strokeRect(o.x + 1, o.y + 1, o.w - 2, o.h - 2);
+      if (o.family === "tesla") {
+        ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 1.7; ctx.beginPath();
+        for (let k = 0; k <= 6; k++) { const ly = o.y + (o.h / 6) * k, lx = cx + (k === 0 || k === 6 ? 0 : (Math.random() - 0.5) * o.w * 0.72); k ? ctx.lineTo(lx, ly) : ctx.moveTo(lx, ly); }
+        ctx.stroke();
+      }
+    }
+    if (!reflect) { ctx.font = "800 10px system-ui, sans-serif"; ctx.fillStyle = "rgba(248,250,252,0.75)"; ctx.fillText(`#${String(o.id).padStart(2, "0")}`, o.x + 4, Math.max(14, o.y - 6)); }
+    ctx.restore();
+  }
+
+  function drawOrbs() {
+    for (const orb of activeOrbs) {
+      if (orb.collected) continue;
+      ctx.save(); ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 18; ctx.fillStyle = "#fde68a";
+      ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.r * 0.52, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+  }
+
+  function drawPlayer() {
+    const sk = SKINS[skinIdx];
+    for (let i = 0; i < player.trail.length; i++) {
+      const t = player.trail[i];
+      ctx.save(); ctx.globalAlpha = (i / player.trail.length) * 0.24;
+      ctx.translate(t.x + player.w * 0.5, t.y + player.h * 0.5); ctx.rotate(t.rot);
+      ctx.strokeStyle = sk.trail; ctx.lineWidth = 2; ctx.strokeRect(-player.w * 0.5, -player.h * 0.5, player.w, player.h); ctx.restore();
+    }
+    ctx.save();
+    if (player.invuln > 0 && Math.floor(player.invuln * 18) % 2 === 0) ctx.globalAlpha = 0.45;
+    ctx.translate(player.x + player.w * 0.5, player.y + player.h * 0.5); ctx.rotate(player.rot);
+    ctx.shadowColor = sk.glow; ctx.shadowBlur = 24;
+    ctx.fillStyle = MAT[sk.body] || MAT.carbonWeave; ctx.fillRect(-player.w * 0.5, -player.h * 0.5, player.w, player.h);
+    ctx.lineWidth = 3; ctx.strokeStyle = sk.edge; ctx.strokeRect(-player.w * 0.5, -player.h * 0.5, player.w, player.h);
+    ctx.fillStyle = sk.core; ctx.fillRect(-11, -9, 22, 18); ctx.strokeStyle = sk.coreEdge; ctx.lineWidth = 2; ctx.strokeRect(-11, -9, 22, 18);
+    ctx.restore();
+  }
+
+  function rectsHit(a, b) {
+    const pad = 6;
+    return a.x + pad < b.x + b.w - pad && a.x + a.w - pad > b.x + pad && a.y + pad < b.y + b.h - pad && a.y + a.h - pad > b.y + pad;
+  }
+
+  // ===========================================================================
+  // 08. MAIN GAME LOOP
+  // ===========================================================================
+  let lastNow = performance.now();
+  function loop(now) {
+    const rawDt = Math.min(0.05, (now - lastNow) / 1000);
+    lastNow = now;
+
+    if (state !== "paused") {
+      if (hitstop > 0) hitstop -= rawDt;
+      else {
+        const dt = rawDt; worldTime += dt; tickSynth(dt);
+        if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+        if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 1; }
+
+        if (state === "playing") {
+          speedMult = Math.min(2.4, 1.0 + score * 0.013);
+          spawnTimer -= dt * speedMult;
+          if (spawnTimer <= 0) { spawnObstacle(); spawnTimer = 0.88 + Math.random() * 0.62; }
+          orbTimer -= dt;
+          if (orbTimer <= 0) { spawnOrbCluster(); orbTimer = 2.6 + Math.random() * 2.2; }
+
+          player.vy += 1780 * dt; player.y += player.vy * dt;
+          if (player.y >= GROUND_Y - player.h) { player.y = GROUND_Y - player.h; player.vy = 0; player.jumpsLeft = 2; player.rot = 0; }
+          else player.rot += 7.2 * dt;
+
+          player.trail.push({ x: player.x, y: player.y, rot: player.rot });
+          if (player.trail.length > 8) player.trail.shift();
+
+          const scroll = 435 * speedMult;
+          for (let i = activeOrbs.length - 1; i >= 0; i--) {
+            const orb = activeOrbs[i]; orb.x -= scroll * dt;
+            if (!orb.collected && Math.hypot((player.x + player.w * 0.5) - orb.x, (player.y + player.h * 0.5) - orb.y) < 36) {
+              orb.collected = true; runOrbs++; save.orbs++; combo = Math.min(8, combo + 1); comboTimer = 4.2;
+              playTone(680, 1180, 0.09, "sine", 0.08); spawnParticles(orb.x, orb.y, "#fbbf24", 10, 180); persistSave();
+            }
+            if (orb.x < -30 || orb.collected) activeOrbs.splice(i, 1);
+          }
+
+          for (let i = activeObstacles.length - 1; i >= 0; i--) {
+            const o = activeObstacles[i]; o.x -= scroll * dt;
+            if (o.spin) o.angle += o.spin * dt;
+            if (o.bobAmp) o.y = o.baseY + Math.sin(worldTime * (o.bobFreq || 3) + o.phase) * o.bobAmp;
+            if (!o.passed && o.x + o.w < player.x) {
+              o.passed = true; score++;
+              if (score > save.best) { save.best = score; persistSave(); }
+              if (mode === "speedrun" && score >= 50) {
+                state = "win"; playTone(523, 1046, 0.45, "triangle", 0.12);
+                ovBadge.textContent = "Speedrun Cleared"; ovTitle.textContent = "Victory: 50/50";
+                ovSub.textContent = `Cleared 50 obstacles at ${speedMult.toFixed(1)}X speed with ${runOrbs} orbs collected.`;
+                btnPlay.textContent = "Run Again"; overlay.classList.add("show"); break;
+              }
+            }
+            if (rectsHit(player, o) && player.invuln <= 0) {
+              if (mode === "practice") {
+                player.invuln = 1.0; shake = 10; flashAlpha = 0.3;
+                playTone(210, 120, 0.16, "sawtooth", 0.08);
+                spawnParticles(player.x + player.w * 0.5, player.y + player.h * 0.5, "#38bdf8", 16, 220);
+              } else {
+                state = "dead"; hitstop = 0.085; shake = 20; flashAlpha = 0.36;
+                playTone(190, 48, 0.34, "sawtooth", 0.14);
+                spawnParticles(player.x + player.w * 0.5, player.y + player.h * 0.5, "#fb7185", 36, 340);
+                ovBadge.textContent = "Impact Detected"; ovTitle.textContent = "Run Ended";
+                ovSub.textContent = `Hit #${String(o.id).padStart(2, "0")} ${o.name} at Score ${score}. Best: ${save.best}.`;
+                btnPlay.textContent = "Retry Run"; overlay.classList.add("show"); break;
+              }
+            }
+            if (o.x + o.w < -150) activeObstacles.splice(i, 1);
+          }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i]; p.life -= dt; p.vy += 680 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        if (shake > 0) shake = Math.max(0, shake - rawDt * 48);
+        if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - rawDt * 1.4);
+      }
+    }
+
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    drawSkyAndCity(rawDt);
+    drawGround();
+    for (const o of activeObstacles) drawObstacle(o, true);
+    drawOrbs();
+    for (const o of activeObstacles) drawObstacle(o, false);
+    drawPlayer();
+
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+    if (flashAlpha > 0) { ctx.fillStyle = `rgba(255,255,255,${flashAlpha})`; ctx.fillRect(0, 0, W, H); }
+    ctx.restore();
+
+    hudScore.textContent = `SCORE: ${score} | BEST: ${save.best}`;
+    hudCombo.textContent = `ORBS: ${runOrbs} · ${combo}X`;
+    hudInfo.textContent = `${speedMult.toFixed(1)}X · ${labelText}`;
+    requestAnimationFrame(loop);
+  }
+
+  // ===========================================================================
+  // 09. UI & INPUT WIRING
+  // ===========================================================================
+  function setActiveChips(containerId, attr, val) {
+    document.querySelectorAll(`#${containerId} button`).forEach((b) => b.classList.toggle("active", b.getAttribute(attr) === String(val)));
+  }
+
+  document.querySelectorAll("#modeSelect button").forEach((b) => b.addEventListener("click", () => { mode = b.dataset.mode; setActiveChips("modeSelect", "data-mode", mode); }));
+  document.querySelectorAll("#biomeSelect button").forEach((b) => b.addEventListener("click", () => { biomeIdx = Number(b.dataset.biome); setActiveChips("biomeSelect", "data-biome", biomeIdx); }));
+  document.querySelectorAll("#skinSelect button").forEach((b) => b.addEventListener("click", () => { skinIdx = Number(b.dataset.skin); setActiveChips("skinSelect", "data-skin", skinIdx); }));
+
+  let touchStartY = null;
+  canvas.addEventListener("pointerdown", (e) => { touchStartY = e.clientY; triggerJump(); });
+  canvas.addEventListener("pointermove", (e) => { if (touchStartY !== null && e.clientY - touchStartY > 52) { fastFall(); touchStartY = null; } });
+  canvas.addEventListener("pointerup", () => { touchStartY = null; });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); triggerJump(); }
+    else if (e.code === "ArrowDown" || e.code === "KeyS") fastFall();
+    else if (e.code === "KeyP") togglePause();
+  });
+
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused"; ovBadge.textContent = "Paused"; ovTitle.textContent = "System Standby";
+      ovSub.textContent = "Tap Resume or press P to return to the run."; btnPlay.textContent = "Resume"; overlay.classList.add("show");
+    } else if (state === "paused") {
+      state = "playing"; overlay.classList.remove("show");
+    }
+  }
+
+  btnPlay.addEventListener("click", () => state === "paused" ? (state = "playing", overlay.classList.remove("show")) : resetRun());
+  btnAudio.addEventListener("click", () => { audioEnabled = !audioEnabled; btnAudio.textContent = `Audio: ${audioEnabled ? "ON" : "OFF"}`; });
+  btnMusic.addEventListener("click", () => { musicEnabled = !musicEnabled; btnMusic.textContent = `Synth: ${musicEnabled ? "ON" : "OFF"}`; });
+  btnCatalog.addEventListener("click", () => {
+    resetRun(); spawnObstacle(previewCursor); previewCursor = (previewCursor + 1) % OBSTACLES.length;
+    btnCatalog.textContent = `Inspect Next (#${String(previewCursor + 1).padStart(2, "0")})`;
+  });
+  btnPause.addEventListener("click", togglePause);
+  btnBiomeCycle.addEventListener("click", () => { biomeIdx = (biomeIdx + 1) % BIOMES.length; setActiveChips("biomeSelect", "data-biome", biomeIdx); });
+  btnResetStats.addEventListener("click", () => {
+    state = "menu"; ovBadge.textContent = "UE5 PBR 2D Engine · 56 Archetypes"; ovTitle.textContent = "Tap Dash: Overdrive";
+    ovSub.textContent = "Pick a mode, weather biome, and cube skin—then launch."; btnPlay.textContent = "Launch Run"; overlay.classList.add("show");
+  });
+
+  spawnObstacle(0);
+  activeObstacles[0].x = W * 0.56;
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
